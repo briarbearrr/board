@@ -13,7 +13,17 @@ const voter = "d1100030-abcd-4be7-93bc-faa000000014";
 test("board migrations, RLS, and tenant-scoped RPCs", async t => {
   const db = await localBoard();
   t.after(() => db.close());
+  await db.exec(`
+    create role postgres_like createrole;
+    grant create on database postgres to postgres_like;
+    alter schema public owner to postgres_like;
+    grant usage on schema auth to postgres_like with grant option;
+    grant execute on function auth.uid() to postgres_like with grant option;
+    grant references on auth.users to postgres_like;
+    set role postgres_like;
+  `);
   await applyMigrations(db, migrations);
+  await db.exec("reset role");
   const query = async (sql, values) => (await db.query(sql, values)).rows;
   const rpc = async (name, site, ...args) => (await query(
     `select public.board_${name}(${[site, ...args].map((_, index) => `$${index + 1}`).join(", ")}) as result`,
@@ -48,8 +58,26 @@ test("board migrations, RLS, and tenant-scoped RPCs", async t => {
   for (const id of [author, moderator, reporter, voter]) await query("insert into auth.users(id) values($1)", [id]);
   await auth(null);
   assert.equal((await query("select * from board_sites")).length, 2);
-  assert.equal((await rpc("categories_list", primary)).length, 5);
-  assert.equal((await rpc("categories_list", secondary)).length, 6);
+  const currentSite = async () => (await query(
+    "select nullif(current_setting('board.site', true), '') as site",
+  ))[0].site;
+  await db.exec("begin");
+  try {
+    assert.equal(await currentSite(), null);
+    assert.equal((await rpc("categories_list", primary)).length, 5);
+    assert.equal(await currentSite(), null);
+
+    await query("select set_config('board.site', $1, true)", [primary]);
+    assert.equal((await rpc("categories_list", secondary)).length, 6);
+    assert.equal(await currentSite(), primary);
+
+    await db.exec("savepoint before_rpc");
+    await rejected(rpc("public_feed", secondary, -1), 400, "invalid_page");
+    await db.exec("rollback to savepoint before_rpc");
+    assert.equal(await currentSite(), primary);
+  } finally {
+    await db.exec("rollback");
+  }
   await rejected(rpc("categories_list", "unknown"), 404, "not_found");
   await assert.rejects(query("select * from board_threads"), { code: "42501" });
   await assert.rejects(rpc("create_thread", primary, "general", "A title", "A post"), { code: "42501" });

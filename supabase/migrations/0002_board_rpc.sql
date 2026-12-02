@@ -1301,14 +1301,22 @@ $$;
 alter function public.board_trim(text) owner to board_executor;
 revoke all on function public.board_trim(text) from public, anon, authenticated;
 
+-- Each wrapper restores the caller's tenant before returning. On error,
+-- the EXCEPTION block rolls back its transaction-local settings before re-raising.
 create function public.board_categories_list(p_site text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
-  return board_private.board_categories_list();
+  result := board_private.board_categories_list();
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_categories_list(text) owner to board_executor;
@@ -1318,11 +1326,17 @@ grant execute on function public.board_categories_list(text) to anon, authentica
 create function public.board_thread_read(p_site text, target uuid, page integer DEFAULT 1, focus uuid DEFAULT NULL::uuid)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
-  return board_private.board_thread_read(target, page, focus);
+  result := board_private.board_thread_read(target, page, focus);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_thread_read(text, uuid,integer,uuid) owner to board_executor;
@@ -1332,12 +1346,18 @@ grant execute on function public.board_thread_read(text, uuid,integer,uuid) to a
 create function public.board_create_thread(p_site text, category_slug text, title text, body text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
-  return board_private.board_create_thread(category_slug, title, body);
+  result := board_private.board_create_thread(category_slug, title, body);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_create_thread(text, text,text,text) owner to board_executor;
@@ -1347,12 +1367,18 @@ grant execute on function public.board_create_thread(text, text,text,text) to au
 create function public.board_add_post(p_site text, target uuid, body text, reply_to uuid DEFAULT NULL::uuid)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
-  return board_private.board_add_post(target, body, reply_to);
+  result := board_private.board_add_post(target, body, reply_to);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_add_post(text, uuid,text,uuid) owner to board_executor;
@@ -1362,12 +1388,18 @@ grant execute on function public.board_add_post(text, uuid,text,uuid) to authent
 create function public.board_edit_post(p_site text, target uuid, body text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
-  return board_private.board_edit_post(target, body);
+  result := board_private.board_edit_post(target, body);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_edit_post(text, uuid,text) owner to board_executor;
@@ -1377,12 +1409,18 @@ grant execute on function public.board_edit_post(text, uuid,text) to authenticat
 create function public.board_edit_thread(p_site text, target uuid, title text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
-  return board_private.board_edit_thread(target, title);
+  result := board_private.board_edit_thread(target, title);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_edit_thread(text, uuid,text) owner to board_executor;
@@ -1392,12 +1430,18 @@ grant execute on function public.board_edit_thread(text, uuid,text) to authentic
 create function public.board_delete_post(p_site text, target uuid)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
-  return board_private.board_delete_post(target);
+  result := board_private.board_delete_post(target);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_delete_post(text, uuid) owner to board_executor;
@@ -1407,12 +1451,18 @@ grant execute on function public.board_delete_post(text, uuid) to authenticated;
 create function public.board_report_post(p_site text, target uuid, reason text, details text DEFAULT NULL::text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
-  return board_private.board_report_post(target, reason, details);
+  result := board_private.board_report_post(target, reason, details);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_report_post(text, uuid,text,text) owner to board_executor;
@@ -1422,12 +1472,18 @@ grant execute on function public.board_report_post(text, uuid,text,text) to auth
 create function public.board_react_post(p_site text, target uuid, enabled boolean)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
-  return board_private.board_react_post(target, enabled);
+  result := board_private.board_react_post(target, enabled);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_react_post(text, uuid,boolean) owner to board_executor;
@@ -1437,12 +1493,18 @@ grant execute on function public.board_react_post(text, uuid,boolean) to authent
 create function public.board_moderate(p_site text, action text, target uuid, reason text DEFAULT NULL::text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
-  return board_private.board_moderate(action, target, reason);
+  result := board_private.board_moderate(action, target, reason);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_moderate(text, text,uuid,text) owner to board_executor;
@@ -1452,12 +1514,18 @@ grant execute on function public.board_moderate(text, text,uuid,text) to authent
 create function public.board_moderation_queue(p_site text, page integer DEFAULT 1)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
-  return board_private.board_moderation_queue(page);
+  result := board_private.board_moderation_queue(page);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_moderation_queue(text, integer) owner to board_executor;
@@ -1467,11 +1535,17 @@ grant execute on function public.board_moderation_queue(text, integer) to authen
 create function public.board_thread_page(p_site text, target uuid, page integer, post_ref text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
-  return board_private.board_thread_page(target, page, post_ref);
+  result := board_private.board_thread_page(target, page, post_ref);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_thread_page(text, uuid,integer,text) owner to board_executor;
@@ -1481,11 +1555,17 @@ grant execute on function public.board_thread_page(text, uuid,integer,text) to a
 create function public.board_profile_activity(p_site text, target uuid)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
-  return board_private.board_profile_activity(target);
+  result := board_private.board_profile_activity(target);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_profile_activity(text, uuid) owner to board_executor;
@@ -1495,11 +1575,17 @@ grant execute on function public.board_profile_activity(text, uuid) to anon, aut
 create function public.board_profile_activity(p_site text, target uuid, page integer)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
-  return board_private.board_profile_activity(target, page);
+  result := board_private.board_profile_activity(target, page);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_profile_activity(text, uuid,integer) owner to board_executor;
@@ -1509,11 +1595,17 @@ grant execute on function public.board_profile_activity(text, uuid,integer) to a
 create function public.board_threads_list(p_site text, category_slug text DEFAULT NULL::text, page integer DEFAULT 1, query text DEFAULT NULL::text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
-  return board_private.board_threads_list(category_slug, page, query);
+  result := board_private.board_threads_list(category_slug, page, query);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_threads_list(text, text,integer,text) owner to board_executor;
@@ -1523,11 +1615,17 @@ grant execute on function public.board_threads_list(text, text,integer,text) to 
 create function public.board_thread_exists(p_site text, target uuid)
 returns boolean language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result boolean;
 begin
   perform board_private.scope(p_site);
-  return board_private.board_thread_exists(target);
+  result := board_private.board_thread_exists(target);
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_thread_exists(text, uuid) owner to board_executor;
@@ -1537,8 +1635,10 @@ grant execute on function public.board_thread_exists(text, uuid) to anon, authen
 create function public.board_join(p_site text, p_handle text, p_display_name text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   if auth.uid() is null then
@@ -1557,7 +1657,11 @@ begin
   exception when unique_violation then
     perform board_private.board_error(409, 'handle_taken', 'That handle is already in use.');
   end;
-  return (select to_jsonb(p) - 'site_id' from public.board_profiles p where user_id = auth.uid());
+  result := (select to_jsonb(p) - 'site_id' from public.board_profiles p where user_id = auth.uid());
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_join(text, text, text) owner to board_executor;
@@ -1567,16 +1671,22 @@ grant execute on function public.board_join(text, text, text) to authenticated;
 create function public.board_me(p_site text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   if auth.uid() is null then
     perform board_private.board_error(401, 'sign_in_required', 'Sign in to continue.');
   end if;
-  return coalesce((select jsonb_build_object('id', user_id, 'role', role,
+  result := coalesce((select jsonb_build_object('id', user_id, 'role', role,
     'handle', handle, 'display_name', display_name, 'avatar_url', avatar_url)
     from public.board_profiles where user_id = auth.uid()), jsonb_build_object('id', auth.uid(), 'role', null));
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_me(text) owner to board_executor;
@@ -1586,13 +1696,19 @@ grant execute on function public.board_me(text) to authenticated;
 create function public.board_profile(p_site text, p_handle text)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
-  return (select jsonb_build_object('id', user_id, 'handle', handle, 'display_name', display_name,
+  result := (select jsonb_build_object('id', user_id, 'handle', handle, 'display_name', display_name,
     'avatar_url', avatar_url, 'created_at', created_at)
     from public.board_profiles where lower(handle) = lower(p_handle));
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_profile(text, text) owner to board_executor;
@@ -1602,15 +1718,17 @@ grant execute on function public.board_profile(text, text) to anon, authenticate
 create function public.board_search(p_site text, p_query text, page integer default 1)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   perform board_private.board_check_page(page);
   if p_query is null or char_length(btrim(p_query)) not between 1 and 200 then
     perform board_private.board_error(422, 'invalid_input', 'Search requires 1–200 characters.');
   end if;
-  return (
+  result := (
     with needle as (select websearch_to_tsquery('english', p_query) as q),
     matches as (
       select t.id, ts_rank(to_tsvector('english', t.title), q) * 2 as score
@@ -1635,6 +1753,10 @@ begin
       'threads', coalesce(jsonb_agg(item order by rank desc, last_post_at desc, id desc), '[]'::jsonb))
     from results
   );
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_search(text, text,integer) owner to board_executor;
@@ -1644,15 +1766,17 @@ grant execute on function public.board_search(text, text,integer) to anon, authe
 create function public.board_public_feed(p_site text, p_limit integer, p_offset bigint default 0, p_body boolean default false)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
+  result jsonb;
 begin
   perform board_private.scope(p_site);
   if p_limit is null or p_limit < 0 or p_limit > 5000 or p_offset is null or p_offset < 0
     or (p_body and p_limit > 200) then
     perform board_private.board_error(400, 'invalid_page', 'Invalid feed range.');
   end if;
-  return (
+  result := (
     select jsonb_build_object('total', case when p_limit = 0 then (
         select count(*) from public.board_threads where not is_hidden and deleted_at is null
       ) end, 'threads', coalesce(jsonb_agg(to_jsonb(feed) order by last_post_at desc, id desc), '[]'::jsonb))
@@ -1664,6 +1788,10 @@ begin
       order by t.last_post_at desc, t.id desc limit p_limit offset p_offset
     ) feed
   );
+  perform set_config('board.site', previous_site, true);
+  return result;
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_public_feed(text, integer,bigint,boolean) owner to board_executor;
@@ -1673,13 +1801,17 @@ grant execute on function public.board_public_feed(text, integer,bigint,boolean)
 create function public.board_rescan_flags(p_site text)
 returns void language plpgsql security definer
 set search_path = ''
-set board.site = ''
 as $$
+declare
+  previous_site text := coalesce(current_setting('board.site', true), '');
 begin
   perform board_private.scope(p_site);
   perform board_private.board_actor();
   perform board_private.board_require_moderator();
   perform board_private.board_rescan_flags();
+  perform set_config('board.site', previous_site, true);
+exception when others then
+  raise;
 end;
 $$;
 alter function public.board_rescan_flags(text) owner to board_executor;
