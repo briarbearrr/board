@@ -11,9 +11,9 @@ export type AuthQuery = Promise<{ next?: string; confirmation?: string }>;
 export async function AuthPage({ mode, searchParams }: { mode: "login" | "signup" | "join"; searchParams: AuthQuery }) {
   const [query, account, site] = await Promise.all([searchParams, getAccount(), currentSite()]);
   const next = safeNext(query.next);
-  if (mode === "join" && !account) redirect("/board" + withNext("/login/", next));
-  if (account?.profile.role) redirect("/board" + next);
-  if (account && mode !== "join") redirect("/board" + withNext("/join/", next));
+  if (mode === "join" && !account) redirect(withNext("/login/", next));
+  if (account?.profile.role) redirect(next);
+  if (account && mode !== "join") redirect(withNext("/join/", next));
 
   const title = { login: "Sign in", signup: "Create an account", join: `Join ${site.branding.name || site.name}` }[mode];
   return <div className="board-narrow">

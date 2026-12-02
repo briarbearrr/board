@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/board", "destination": "https://board-deployment.vercel.app/board/" },
+    { "source": "/board/:path*", "destination": "https://board-deployment.vercel.app/board/:path*" }
+  ]
+}
