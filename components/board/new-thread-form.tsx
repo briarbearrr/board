@@ -12,11 +12,12 @@ import { LazyBoardMarkdown } from "./lazy-markdown";
 
 type CreatedThread = { id: string; thread: Thread; post: Post };
 
-export function NewThreadForm({ options, initial, category, userId }: {
+export function NewThreadForm({ options, initial, category, siteId, userId }: {
   options: { value: string; label: string; description: string }[];
   initial: string;
   category?: string;
   userId: string;
+  siteId: string;
 }) {
   const router = useRouter();
   const [created, setCreated] = useState<CreatedThread>();
@@ -52,7 +53,7 @@ export function NewThreadForm({ options, initial, category, userId }: {
           }
         }}>Cancel</Link>;
     }}
-    draftKey={`board:draft:${userId}:new:${initial}`} fields={[
+    draftKey={`board:draft:${siteId}:${userId}:new:${initial}`} fields={[
       { name: "category", label: "Category", initial, options: options.map((option) => option.value === "bugs"
         ? { ...option, description: [option.description, BUG_REPORT_GUIDANCE].filter(Boolean).join(" ") }
         : option) },

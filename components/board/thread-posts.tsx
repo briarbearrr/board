@@ -8,10 +8,11 @@ import type { Post } from "@/lib/board/server";
 import { BoardForm } from "./form";
 import { PostCard, postAuthorName } from "./post";
 
-export function ThreadPosts({ posts, authors, threadId, userId, moderator, canReply, replyCount, earlierPage, initialParent, latestPostId, navigationMeta, pagination, titleEditor, children }: {
+export function ThreadPosts({ posts, authors, siteId, threadId, userId, moderator, canReply, replyCount, earlierPage, initialParent, latestPostId, navigationMeta, pagination, titleEditor, children }: {
   posts: Post[];
   authors: Pick<NonNullable<Post["author"]>, "handle" | "display_name">[];
   threadId: string;
+  siteId: string;
   userId?: string;
   moderator: boolean;
   canReply: boolean;
@@ -140,7 +141,7 @@ export function ThreadPosts({ posts, authors, threadId, userId, moderator, canRe
         <button type="button" className="button outline" aria-label="Cancel reply to post" onClick={() => selectParent()}>×</button>
       </div>}
       <BoardForm endpoint={`threads/${threadId}/posts`} button="Post reply" primary preview reset bodyLabelledBy="reply-heading"
-        draftKey={`board:draft:${userId}:reply:${threadId}`} successMessage="Reply posted." onSaved={showReply}
+        draftKey={`board:draft:${siteId}:${userId}:reply:${threadId}`} successMessage="Reply posted." onSaved={showReply}
         fields={[{ name: "body", placeholder: "Add to the discussion. Markdown works." }]}
         extra={parent ? { reply_to: parent.id } : undefined} />
     </section> : children}

@@ -44,12 +44,12 @@ async function requestClient(request: Request, mutating: boolean, signedIn: bool
   }
 
   if (!signedIn) return anonymousClient();
-  if (mutating && !sameOrigin(request)) {
-    throw new BoardError(403, "origin_mismatch", "Submit this request from the same site.");
-  }
   const client = await cookieClient();
   const { data, error } = await client.auth.getClaims();
   if (error || !data?.claims.sub) throw signInRequired();
+  if (mutating && !sameOrigin(request)) {
+    throw new BoardError(403, "origin_mismatch", "Submit this request from the same site.");
+  }
   return client;
 }
 

@@ -46,21 +46,9 @@ export default async function ThreadPage({ params, searchParams }: Props) {
     threadData(threadId, boardPage(query.page), postReference(query.post)), getAccount(), getRole(), currentSite(),
   ]);
   const { thread, posts } = result;
-  const otherPages = await Promise.all(
-    Array.from({ length: result.total_pages }, (_, index) => index + 1)
-      .filter((page) => page !== result.page)
-      .map((page) => threadData(threadId, page, null)),
-  );
-  const authors = new Map<string, { handle: string; display_name: string }>();
-  for (const post of [...posts, ...otherPages.flatMap((page) => page.posts)]) {
-    if (post.author && (!post.is_hidden && !post.deleted_at || role)) {
-      const { handle, display_name } = post.author;
-      authors.set(handle, { handle, display_name });
-    }
-  }
-  const opener = result.page > 1
-    ? otherPages[0]?.posts.find((post) => post.is_first && !post.is_hidden && !post.deleted_at)
-    : undefined;
+  const firstPage = result.page === 1 ? result : await threadData(threadId, 1, null);
+  const original = firstPage.posts.find(post => post.is_first);
+  const opener = result.page > 1 && original && !original.is_hidden && !original.deleted_at ? original : undefined;
   const path = `/t/${thread.id}/`;
   const canReply = Boolean(account?.profile.role && (role || (!thread.is_locked && !thread.category_locked)));
   const reply = typeof query.reply === "string" ? query.reply.toLowerCase() : "";
@@ -78,7 +66,7 @@ export default async function ThreadPage({ params, searchParams }: Props) {
 
   return <div className="board-discussion board-thread-page">
     <ThreadStructuredData site={site} thread={thread}
-      opener={(result.page === 1 ? result : otherPages[0])?.posts.find(post => post.is_first)} posts={posts} />
+      opener={original} posts={posts} />
     <BoardCrumbs items={[{ href: `/${thread.category}/`, name: thread.category_name }]} />
     <header className="page-intro board-thread-intro">
       <div className="board-meta"><ThreadBadges thread={thread} /></div>
@@ -103,7 +91,7 @@ export default async function ThreadPage({ params, searchParams }: Props) {
     </header>
 
     <ThreadPosts key={JSON.stringify([thread.id, result.page, query.post, query.reply, account?.user.id])}
-      posts={posts} authors={[...authors.values()]} threadId={thread.id} userId={account?.profile.role ? account.user.id : undefined} moderator={Boolean(role)} canReply={canReply} replyCount={thread.reply_count} earlierPage={result.has_more}
+      posts={posts} authors={result.participants ?? []} siteId={site.id} threadId={thread.id} userId={account?.profile.role ? account.user.id : undefined} moderator={Boolean(role)} canReply={canReply} replyCount={thread.reply_count} earlierPage={result.has_more}
       titleEditor={account?.user.id === thread.author_id && !thread.deleted_at
         ? <BoardForm endpoint={`threads/${thread.id}`} method="PATCH" button="Save title" successMessage="Thread title updated." fields={[{ name: "title", initial: thread.title }]} />
         : undefined}

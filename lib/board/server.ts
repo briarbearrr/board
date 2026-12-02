@@ -115,6 +115,7 @@ export type ThreadPage = BoardPage & {
   latest_post_id: string | null;
   total_pages: number;
   newer_replies: number;
+  participants?: { handle: string; display_name: string }[];
 };
 export type ProfileActivity = {
   category_name?: string;

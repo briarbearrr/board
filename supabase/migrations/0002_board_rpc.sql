@@ -1032,6 +1032,7 @@ CREATE FUNCTION board_private.board_thread_page(target uuid, page integer, post_
 AS $function$
 declare
   focus uuid;
+  result jsonb;
 begin
   if post_ref ~* '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' then
     select p.id into focus from public.board_posts p
@@ -1043,7 +1044,16 @@ begin
       and board_private.board_can_read_post(p);
   end if;
 
-  return board_private.board_thread_read(target, case when post_ref is null then page else 1 end, focus);
+  result := board_private.board_thread_read(target, case when post_ref is null then page else 1 end, focus);
+  return result || jsonb_build_object('participants', (
+    select coalesce(jsonb_agg(jsonb_build_object('handle', profile.handle,
+      'display_name', board_private.board_strip_bidi(profile.display_name)) order by profile.handle), '[]'::jsonb)
+    from public.board_profiles profile
+    where exists (
+      select from public.board_posts p where p.thread_id = target and p.author_id = profile.user_id
+        and ((not p.is_hidden and p.deleted_at is null) or board_private.is_moderator())
+    )
+  ));
 end;
 $function$;
 
@@ -1467,6 +1477,20 @@ $$;
 alter function public.board_thread_page(text, uuid,integer,text) owner to board_executor;
 revoke all on function public.board_thread_page(text, uuid,integer,text) from public, anon, authenticated;
 grant execute on function public.board_thread_page(text, uuid,integer,text) to anon, authenticated;
+
+create function public.board_profile_activity(p_site text, target uuid)
+returns jsonb language plpgsql security definer
+set search_path = ''
+set board.site = ''
+as $$
+begin
+  perform board_private.scope(p_site);
+  return board_private.board_profile_activity(target);
+end;
+$$;
+alter function public.board_profile_activity(text, uuid) owner to board_executor;
+revoke all on function public.board_profile_activity(text, uuid) from public, anon, authenticated;
+grant execute on function public.board_profile_activity(text, uuid) to anon, authenticated;
 
 create function public.board_profile_activity(p_site text, target uuid, page integer)
 returns jsonb language plpgsql security definer

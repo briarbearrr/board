@@ -124,7 +124,7 @@ To rotate an expired session, send `{"refresh_token":"…"}` to the same token e
 
 - The sitemap index at `/board/sitemap.xml` lists page and thread sitemaps. Add `Sitemap: https://example.com/board/sitemap.xml` to the **host’s** root `robots.txt`.
 - `/board/llms.txt` lists categories and 50 recent discussions. `/board/llms-full.txt` adds opening excerpts for up to 200 threads.
-- `/board/t/<id>/index.md` and `/board/api/threads/<id>/?format=md` export public discussions as Markdown. Large exports link to additional replies after the first 300 post slots.
+- `/board/t/<id>/index.md` and `/board/api/threads/<id>/?format=md` export public discussions as Markdown.
 - Thread and category pages include structured data. The search API uses PostgreSQL full-text search across titles and visible post bodies.
 
 ## Fork as a single-site starter
