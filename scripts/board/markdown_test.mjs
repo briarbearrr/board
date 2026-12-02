@@ -341,3 +341,34 @@ test("combining marks need a visible base character", async () => {
   assert.equal(renderToStaticMarkup(createElement(BoardMarkedText, { value: boardQuotedExcerpt("p̄ <b>") })),
     '“<span class="board-marked">p̄</span> &lt;b&gt;”');
 });
+
+test("only public reads return cross-origin access and cookie writes check the origin", async () => {
+  const { handleBoardRequest } = await import("../../lib/board/api.ts");
+  const url = "https://board.example/board/api/categories/";
+  const origin = "https://another.example";
+  const read = await handleBoardRequest(new Request(url, { headers: { Origin: origin } }), ["site"]);
+  assert.equal(read.headers.get("access-control-allow-origin"), "*");
+  const privateRead = await handleBoardRequest(new Request(url, { headers: { Origin: origin } }), ["me"]);
+  assert.equal(privateRead.headers.get("access-control-allow-origin"), null);
+
+  for (const [method, status] of [["GET", 204], ["POST", 405]]) {
+    const result = await handleBoardRequest(new Request(url, {
+      method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": method },
+    }), ["categories"]);
+    assert.equal(result.status, status);
+    assert.equal(result.headers.get("access-control-allow-origin"), method === "GET" ? "*" : null);
+  }
+
+  const write = headers => handleBoardRequest(new Request(url, {
+    method: "POST",
+    headers: { Host: "board.example", "Content-Type": "application/json", ...headers },
+    body: '{"handle":"new-member","display_name":"New Member"}',
+  }), ["me", "join"]);
+  const forged = await write({ Origin: origin });
+  assert.equal(forged.status, 403);
+  assert.equal((await forged.json()).error.code, "origin_mismatch");
+  assert.equal(forged.headers.get("access-control-allow-origin"), null);
+  assert.equal((await write({ Origin: "https://board.example", "Sec-Fetch-Site": "same-site" })).status, 403);
+  assert.equal((await write({ Origin: "https://board.example", "Sec-Fetch-Site": "same-origin" })).status, 201);
+  assert.equal((await write({ Origin: origin, "X-Forwarded-Host": "another.example, board.example" })).status, 201);
+});

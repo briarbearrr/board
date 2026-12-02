@@ -5,16 +5,24 @@ export function cookieName(siteId: string) {
   return `sb-board-${siteId}-auth-token`;
 }
 
+export function signupNextCookie(siteId: string) {
+  return `sb-board-${siteId}-signup-next`;
+}
+
+export const boardCookies = {
+  path: boardPath,
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+  httpOnly: true,
+} as const;
+
 export function sessionClient(siteId: string, cookies: Parameters<typeof createServerClient>[2]["cookies"]) {
   const { url, key } = supabaseConfig();
   return createServerClient(url, key, {
     cookies,
     cookieOptions: {
       name: cookieName(siteId),
-      path: boardPath,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      httpOnly: true,
+      ...boardCookies,
     },
   });
 }

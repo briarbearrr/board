@@ -7,7 +7,7 @@ Board is an MIT-licensed, multi-tenant message board extracted from SimLLM. It m
 1. Create an empty Supabase project. Apply the SQL files in [supabase/migrations](supabase/migrations) in filename order using the project’s migration owner. The migrations create the board schema and seed the SimLLM and 100% Usage sites.
 2. Use Node.js 22.15 or newer and install dependencies with `npm ci`. Copy `.env.example` to `.env.local` if it does not already exist. Set your project URL and publishable key, and choose a seeded site with `SITE_ID`.
 3. Run `npm run dev` and open <http://localhost:3000/board/>.
-4. To test email confirmation locally, create a development tenant with `base_url = 'http://localhost:3000/board'`, set `SITE_ID` to that tenant, and add its callback to the Auth redirect allowlist. The signup confirmation link must be opened in the browser and on the domain where signup began so Supabase can use the PKCE verifier cookie. Add each production site’s canonical `/board/auth/callback/` URL to the same allowlist. [Supabase password and email confirmation setup](https://supabase.com/docs/guides/auth/passwords)
+4. To test email confirmation locally, create a development tenant with `base_url = 'http://localhost:3000/board'`, set `SITE_ID` to that tenant, and add its callback to the Auth redirect allowlist. Start signup at the canonical board URL and open the confirmation link in the same browser so Supabase can use the PKCE verifier cookie. Add each production site’s canonical `/board/auth/callback/` URL to the same allowlist. [Supabase password and email confirmation setup](https://supabase.com/docs/guides/auth/passwords)
 
 | Variable | Purpose |
 | --- | --- |

@@ -10,6 +10,9 @@ const date = { ...str, format: "date-time" };
 const nullable = (schema: object) => ({ anyOf: [schema, { type: "null" }] });
 const array = (items: object) => ({ type: "array", items });
 const object = (properties: Record<string, object>, required = Object.keys(properties)) => ({ type: "object", properties, required });
+const input = (properties: Record<string, object>, required = Object.keys(properties)) => ({
+  ...object(properties, required), additionalProperties: false,
+});
 const title = { ...str, minLength: 3, maxLength: 150 };
 const body = { ...str, minLength: 1, maxLength: 10000 };
 const details = { ...str, maxLength: 1000 };
@@ -83,7 +86,7 @@ function operation(summary: string, schema: object, options: {
 
 const required = { auth: "required" } as const;
 const optional = { auth: "optional" } as const;
-const credentials = object({ email: { ...str, format: "email" }, password: { ...str, format: "password" } });
+const credentials = input({ email: { ...str, format: "email" }, password: { ...str, format: "password" } });
 
 export function openApi(site: Site, includeDebug = false) {
   const paths = {
@@ -93,24 +96,24 @@ export function openApi(site: Site, includeDebug = false) {
     "/threads/": {
       get: operation("List recent threads or threads in a category", ref("ThreadList"), { ...optional, parameters: [param("category", "query", str), page] }),
       post: operation("Create a thread and its first post", object({ id: uuid, post_id: uuid, thread: ref("Thread"), post: ref("Post") }),
-        { ...required, status: 201, request: object({ category: str, title, body }) }),
+        { ...required, status: 201, request: input({ category: str, title, body }) }),
     },
     "/threads/{id}/": {
       get: operation("Read a thread and paginated posts", ref("ThreadPage"), {
         ...optional, markdown: true, parameters: [id, page, param("post", "query", uuid), param("format", "query", { enum: ["md"] })],
       }),
-      patch: operation("Edit a thread title", ref("Thread"), { ...required, parameters: [id], request: object({ title }) }),
+      patch: operation("Edit a thread title", ref("Thread"), { ...required, parameters: [id], request: input({ title }) }),
     },
     "/threads/{id}/posts/": { post: operation("Reply to a thread", ref("Post"), {
-      ...required, status: 201, parameters: [id], request: object({ body, reply_to: nullable(uuid) }, ["body"]),
+      ...required, status: 201, parameters: [id], request: input({ body, reply_to: nullable(uuid) }, ["body"]),
     }) },
     "/posts/{id}/": {
-      patch: operation("Edit a post", ref("Post"), { ...required, parameters: [id], request: object({ body }) }),
+      patch: operation("Edit a post", ref("Post"), { ...required, parameters: [id], request: input({ body }) }),
       delete: operation("Soft-delete a post", object(removal), { ...required, parameters: [id] }),
     },
     "/posts/{id}/report/": { post: operation("Report a post", object({ id: uuid, message: str }), {
       ...required, status: 201, parameters: [id],
-      request: object({ reason: { enum: Object.keys(reportReasons) }, details: nullable(details) }, ["reason"]),
+      request: input({ reason: { enum: Object.keys(reportReasons) }, details: nullable(details) }, ["reason"]),
     }) },
     "/posts/{id}/react/": Object.fromEntries(["post", "delete"].map(method => [
       method, operation(method === "post" ? "Add an upvote" : "Remove an upvote",
@@ -118,7 +121,7 @@ export function openApi(site: Site, includeDebug = false) {
     ])),
     "/me/": { get: operation("Read the signed-in account’s site membership", ref("Membership"), required) },
     "/me/join/": { post: operation("Create a profile for this board", ref("Profile"), {
-      ...required, status: 201, request: object({ handle, display_name: { ...str, minLength: 1, maxLength: 80 } }),
+      ...required, status: 201, request: input({ handle, display_name: { ...str, minLength: 1, maxLength: 80 } }),
     }) },
     "/search/": { get: operation("Search visible titles and post bodies", ref("ThreadList"), {
       parameters: [{ ...param("q", "query", { ...str, minLength: 1, maxLength: 200 }), required: true }, page],
@@ -127,19 +130,19 @@ export function openApi(site: Site, includeDebug = false) {
     "/mod/{action}/": { post: operation("Apply a moderator action", object({ id: uuid }), {
       ...required, parameters: [param("action", "path", { enum: moderationActions })],
       request: { oneOf: [
-        object({ target: uuid, reason: nullable(details) }, ["target"]),
-        object({ target: uuid, status: { enum: ["open", "fixed", "duplicate"] } }),
+        input({ target: uuid, reason: nullable(details) }, ["target"]),
+        input({ target: uuid, status: { enum: ["open", "fixed", "duplicate"] } }),
       ] },
       description: "Requires a moderator or admin on this site. Use status for set-status and reason for hide-post.",
     }) },
     "/auth/token/": { post: operation("Exchange credentials or a refresh token", ref("Token"), {
-      request: { oneOf: [credentials, object({ refresh_token: str })] },
+      request: { oneOf: [credentials, input({ refresh_token: str })] },
     }) },
     "/auth/session/": { post: operation("Create or clear a browser session", object({ next: str, message: str }, []), {
       description: "For same-origin browser requests. Sets or clears the site's session cookies.",
       request: { oneOf: [
-        object({ action: { enum: ["login", "signup"] }, ...credentials.properties, next: str }, ["action", "email", "password"]),
-        object({ action: { const: "signout" } }),
+        input({ action: { enum: ["login", "signup"] }, ...credentials.properties, next: str }, ["action", "email", "password"]),
+        input({ action: { const: "signout" } }),
       ] },
     }) },
     ...(includeDebug ? { "/debug/request/": { get: operation("Inspect the incoming request and tenant resolution", object({

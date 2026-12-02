@@ -12,7 +12,9 @@ function connection(name) {
   let decoded = value;
   try {
     url = new URL(value);
-    while (/%[0-9a-f]{2}/i.test(decoded)) decoded = decodeURIComponent(decoded);
+    while (/%[0-9a-f]{2}/i.test(decoded)) {
+      decoded = decoded.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    }
   } catch {
     throw new Error(`${name} is not a valid PostgreSQL connection URL.`);
   }
@@ -78,15 +80,13 @@ function userMapper(sourceUsers, targetUsers) {
 }
 
 async function plan(source, target, apply) {
-  const [sourceUsers, targetUsers, categories, targetCategories, sourceProfiles] = await Promise.all([
-    rows(source, "select id, email from auth.users"),
-    rows(target, "select id, email from auth.users"),
-    snapshot(source, "board_categories", ["id", "slug", "name", "description", "position", "is_locked"]),
-    rows(target, "select id, slug from public.board_categories where site_id=$1", [siteId]),
-    rows(source, `select p.id, p.handle, p.display_name, p.avatar_url, p.created_at::text,
-      case r.role when 'reviewer' then 'moderator' when 'admin' then 'admin' else 'member' end as role
-      from public.profiles p left join public.user_roles r on r.user_id=p.id`),
-  ]);
+  const sourceUsers = await rows(source, "select id, email from auth.users");
+  const targetUsers = await rows(target, "select id, email from auth.users");
+  const categories = await snapshot(source, "board_categories", ["id", "slug", "name", "description", "position", "is_locked"]);
+  const targetCategories = await rows(target, "select id, slug from public.board_categories where site_id=$1", [siteId]);
+  const sourceProfiles = await rows(source, `select p.id, p.handle, p.display_name, p.avatar_url, p.created_at::text,
+    case r.role when 'reviewer' then 'moderator' when 'admin' then 'admin' else 'member' end as role
+    from public.profiles p left join public.user_roles r on r.user_id=p.id`);
 
   const existing = new Map(targetCategories.map(category => [category.slug, category.id]));
   const categoryIds = new Map(categories.map(category => [category.id, existing.get(category.slug) ?? category.id]));

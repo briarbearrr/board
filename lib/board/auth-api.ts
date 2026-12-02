@@ -1,7 +1,8 @@
+import { cookies } from "next/headers";
 import { safeNext } from "@/lib/auth";
 import { cookieClient } from "./context";
 import { BoardError } from "./server";
-import { sameOrigin } from "./session";
+import { boardCookies, sameOrigin, signupNextCookie } from "./session";
 import { anonymousClient, siteUrl, type Site } from "./tenant";
 
 function credentials(data: Record<string, unknown>) {
@@ -23,8 +24,8 @@ export async function issueToken(input: Record<string, unknown>) {
     : await client.auth.signInWithPassword(credentials(input));
   if (error?.status === 429) throw new BoardError(429, "rate_limited", "Wait before trying again.");
   if (error || !data.session) throw new BoardError(401, "sign_in_required", "Invalid credentials or expired refresh token.");
-  const { access_token, refresh_token, expires_at } = data.session;
-  return { access_token, refresh_token, expires_at };
+  const { access_token, refresh_token, expires_at, expires_in } = data.session;
+  return { access_token, refresh_token, expires_at: expires_at ?? Math.floor(Date.now() / 1000) + expires_in };
 }
 
 export async function browserSession(request: Request, site: Site, input: Record<string, unknown>) {
@@ -41,13 +42,13 @@ export async function browserSession(request: Request, site: Site, input: Record
   }
   const login = credentials(input);
   if (input.action === "signup") {
-    const callback = new URL(siteUrl(site, "/auth/callback/"));
-    callback.searchParams.set("next", next);
     const { data, error } = await client.auth.signUp({
-      ...login, options: { emailRedirectTo: callback.toString() },
+      ...login, options: { emailRedirectTo: siteUrl(site, "/auth/callback/") },
     });
     if (error) throw new BoardError(error.status === 429 ? 429 : 422, "auth_error", error.message);
-    return data.session ? { next: `/join/?next=${encodeURIComponent(next)}` } : { message: "Check your email to confirm your address." };
+    if (data.session) return { next: `/join/?next=${encodeURIComponent(next)}` };
+    (await cookies()).set(signupNextCookie(site.id), next, { ...boardCookies, maxAge: 3600 });
+    return { message: "Check your email to confirm your address." };
   }
   const { data, error } = await client.auth.signInWithPassword(login);
   if (error) throw new BoardError(error.status === 429 ? 429 : 401, "auth_error", error.message);
