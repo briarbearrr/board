@@ -8,22 +8,16 @@ import ts from "typescript";
 
 // Load the source TSX and its imports without starting Next or contacting any services.
 const root = new URL("../../", import.meta.url);
-const localAccount = `
-  export const getAccount = async () => ({
-    user: { id: "00000000-0000-0000-0000-000000000001" },
-    supabase: { rpc: async () => ({ data: { id: "saved" }, error: null }) },
+const contextStub = `
+  export const currentSite = async () => ({ id: "test" });
+  export const cookieClient = async () => ({
+    auth: { getClaims: async () => ({ data: { claims: { sub: "00000000-0000-0000-0000-000000000001" } } }) },
+    rpc: async () => ({ data: { id: "saved" }, error: null }),
   });
 `;
-const apiStubs = new Map([
-  ["@/lib/account", localAccount],
-  ["@/lib/auth-route", "export const requestAccountOrigin = () => null;"],
-  ["@/lib/site", "export const BOARD_ENABLED = true;"],
-  ["@/lib/supabase", "export const supabase = null;"],
-  ["@/lib/supabase/server", "export const getServerSupabase = () => null;"],
-]);
 registerHooks({
   resolve(specifier, context, next) {
-    if (context.parentURL?.startsWith(root.href + "lib/board/") && apiStubs.has(specifier)) return next(`data:text/javascript,${encodeURIComponent(apiStubs.get(specifier))}`, context);
+    if (context.parentURL?.startsWith(root.href + "lib/board/") && specifier === "./context") return next(`data:text/javascript,${encodeURIComponent(contextStub)}`, context);
     if (specifier.startsWith("@/")) return next(new URL(specifier.slice(2) + ".ts", root).href, context);
     if (specifier === "next/headers" || specifier === "next/navigation") return next(`${specifier}.js`, context);
     if (context.parentURL?.startsWith(root.href + "lib/board/") && specifier.startsWith("./") && !specifier.endsWith(".ts")) {
@@ -86,7 +80,7 @@ test("board Markdown styles mentions and links only known names outside code and
   const body = "@ALICE (@Ali), @other.name-2_x! hello@example.org pre**@alice** `@alice` [**@alice**](https://example.org) [@alice][ref]\n\n    @alice\n\n[ref]: /u/alice/";
   const html = render(body, new Map([["alice", "alice"], ["ali", "alice"]]));
   assert.deepEqual([...html.matchAll(/<a href="([^"]+)" class="board-mention">([^<]+)<\/a>/gu)].map(([, href, label]) => [href, label]),
-    [["/u/alice/", "@ALICE"], ["/u/alice/", "@Ali"]]);
+    [["/board/u/alice/", "@ALICE"], ["/board/u/alice/", "@Ali"]]);
   assert.match(html, /<span class="board-mention">@other\.name-2_x<\/span>!/u);
   assert.match(html, /<code class="board-code-nowrap">@alice<\/code>/u);
   assert.match(html, /<code>@alice\n<\/code>/u);
@@ -269,11 +263,11 @@ test("post writes with no rendered body text return 422", async () => {
   const { handleBoardRequest } = await import("../../lib/board/api.ts");
   const thread = "00000000-0000-0000-0000-000000000002";
   const replyPath = ["threads", thread, "posts"];
-  const submit = (body, path = replyPath, method = "POST", fields = {}) => handleBoardRequest(new Request(`http://localhost/api/board/${path.join("/")}/`, {
+  const submit = (body, path = replyPath, method = "POST", fields = {}) => handleBoardRequest(new Request(`http://localhost/board/api/${path.join("/")}/`, {
     method,
-    headers: { "Content-Type": "application/json", Origin: "http://localhost" },
+    headers: { "Content-Type": "application/json", Origin: "http://localhost", Host: "localhost" },
     body: JSON.stringify({ ...fields, body }),
-  }), { params: Promise.resolve({ path }) });
+  }), path);
 
   const invisibleBodyError = { error: { code: "invalid_input", message: "Post needs some visible text." } };
   for (const body of ["<!-- -->", "<b></b>", "---", "[ref]: https://example.com", "![alt](image.png)", "&#8203;"]) {
@@ -310,11 +304,11 @@ test("thread creation and editing reject titles with fewer than three visible ch
       ["POST", ["threads"], { category: "general", body: "Visible body" }],
       ["PATCH", ["threads", "00000000-0000-0000-0000-000000000002"], {}],
     ]) {
-      const result = await handleBoardRequest(new Request(`http://localhost/api/board/${path.join("/")}/`, {
+      const result = await handleBoardRequest(new Request(`http://localhost/board/api/${path.join("/")}/`, {
         method,
-        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost", Host: "localhost" },
         body: JSON.stringify({ ...fields, title }),
-      }), { params: Promise.resolve({ path }) });
+      }), path);
       assert.equal(result.status, 422);
       assert.deepEqual(await result.json(), {
         error: { code: "invalid_input", message: "Title must have at least 3 characters." },

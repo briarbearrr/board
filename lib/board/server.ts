@@ -61,6 +61,7 @@ export type Category = {
   name: string;
   description: string;
   is_locked: boolean;
+  is_pinned: boolean;
   thread_count: number;
 };
 

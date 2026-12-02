@@ -152,7 +152,7 @@ function BoardMarkdownContent({ body, editorialLinks = false, mentionHandles }: 
       urlTransform={(url, key, node) => {
         if (key !== "href") return undefined;
         if (url.startsWith(`#${footnotePrefix}`) && (node.properties.dataFootnoteRef !== undefined || node.properties.dataFootnoteBackref !== undefined)) return url;
-        if (Array.isArray(node.properties.className) && node.properties.className.includes("board-mention") && /^\/u\/[^/]+\/$/u.test(url)) return url;
+        if (Array.isArray(node.properties.className) && node.properties.className.includes("board-mention") && /^\/board\/u\/[^/]+\/$/u.test(url)) return url;
         return editorialLinks || isBoardHttpUrl(url) ? defaultUrlTransform(url) : undefined;
       }}
       components={{

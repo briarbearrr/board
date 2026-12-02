@@ -6,10 +6,11 @@ import { PageIntro } from "@/components/shared";
 import { pageMetadata } from "@/lib/site";
 import { readBoard, readPublicBoard, type Category, type ThreadList } from "@/lib/board/server";
 import { BUG_REPORT_GUIDANCE } from "@/lib/board/bug-report";
+import { currentSite } from "@/lib/board/context";
+import { BoardForm } from "./form";
+import { CategoryStructuredData } from "./structured-data";
 import { BoardSearchForm } from "./search";
 
-
-export const boardHomeMetadata = pageMetadata("Board", "Share simulation results, compare LLMs and methods, or tell us what needs fixing.", "/");
 
 type ListProps = { page: number; signedIn?: boolean; moderator?: boolean };
 
@@ -61,12 +62,13 @@ function ThreadListMeta({ result, search }: { result: ThreadList; search: string
 }
 
 export async function BoardHome({ page, signedIn = false, moderator = false, search = "" }: ListProps & { search?: string }) {
-  const [categories, result] = await Promise.all([
+  const [categories, result, site] = await Promise.all([
     search ? [] : readList<Category[]>(signedIn, "board_categories_list"),
     threadListData(null, page, signedIn, search),
+    currentSite(),
   ]);
   return <div className="board-discussion board-home">
-    <PageIntro title="Board">Share simulation results, compare LLMs and methods, or tell us what needs fixing.</PageIntro>
+    <PageIntro title={site.branding.tagline || `${site.branding.name || site.name} Board`}>{site.branding.description}</PageIntro>
     <div className="board-toolbar actions">
       <NewThreadLink signedIn={signedIn} />
       {moderator && <Link className="text-link" href="/moderation/">Moderation</Link>}
@@ -87,17 +89,18 @@ export async function BoardHome({ page, signedIn = false, moderator = false, sea
 
 export async function categoryMetadata(slug: string, page: number, signedIn: boolean) {
   const { category } = await threadListData(slug, page, signedIn);
-  return category ? pageMetadata(`${category.name} · Board`, category.description, `/${category.slug}/`) : boardHomeMetadata;
+  return category ? pageMetadata(`${category.name} · Board`, category.description, `/${category.slug}/`) : {};
 }
 
 export async function CategoryPage({ slug, page, signedIn = false, moderator = false, search = "" }: ListProps & { slug: string; search?: string }) {
-  const result = await threadListData(slug, page, signedIn, search);
+  const [result, site] = await Promise.all([threadListData(slug, page, signedIn, search), currentSite()]);
   const { category } = result;
   if (!category) notFound();
   const count = result.total_threads;
   const guidance = categoryGuidance.get(slug);
 
   return <div className="board-discussion board-category-page">
+    <CategoryStructuredData site={site} category={category} threads={result.threads} />
     <BoardCrumbs items={[{ href: `/${slug}/`, name: category.name }]} />
     <PageIntro title={category.name}>
       {category.description}
@@ -111,6 +114,15 @@ export async function CategoryPage({ slug, page, signedIn = false, moderator = f
       <NewThreadLink category={slug} signedIn={signedIn} />
       {moderator && <Link className="text-link" href="/moderation/">Moderation</Link>}
     </div>}
+    {moderator && <details className="board-disclosure">
+      <summary>Moderate category</summary>
+      <div className="board-post-actions">
+        <BoardForm endpoint={`mod/${category.is_locked ? "unlock" : "lock"}-category`} extra={{ target: category.id }}
+          button={category.is_locked ? "Unlock category" : "Lock category"} successMessage="Category updated." />
+        <BoardForm endpoint={`mod/${category.is_pinned ? "unpin" : "pin"}-category`} extra={{ target: category.id }}
+          button={category.is_pinned ? "Unpin category" : "Pin category"} successMessage="Category updated." />
+      </div>
+    </details>}
     <BoardSearch path={`/${slug}/`} placeholder="Search this category" search={search} result={result} />
     {search && <h2 id="board-recent" className="board-results-heading">Results for “{search}”</h2>}
     <ThreadListMeta result={result} search={search} />

@@ -144,7 +144,7 @@ async function dispatch(request: Request, path: string[]) {
     if (id === "session") return json(await browserSession(request, site, await input("action", "email", "password", "next")));
   }
   if (get && path.length === 1 && resource === "site") return json(site);
-  if (get && path.length === 1 && resource === "openapi.json") return json(openApi(site));
+  if (get && path.length === 1 && resource === "openapi.json") return json(openApi(site, process.env.BOARD_DEBUG_REQUEST === "1"));
   if (get && path.join("/") === "debug/request") {
     if (process.env.BOARD_DEBUG_REQUEST !== "1") throw missing();
     return json({
@@ -158,7 +158,9 @@ async function dispatch(request: Request, path: string[]) {
   }
 
   const client = await requestClient(request, !get, !get || resource === "me" || resource === "mod");
-  const rpc = <T>(name: string, args = {}) => boardRpc<T>(client, site.id, name, args);
+  function rpc<T>(name: string, args = {}) {
+    return boardRpc<T>(client, site.id, name, args);
+  }
 
   if (path.length === 1) {
     if (get && resource === "categories") return json({ categories: await rpc("board_categories_list") });

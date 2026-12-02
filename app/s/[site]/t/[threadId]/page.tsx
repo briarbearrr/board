@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { BoardForm } from "@/components/board/form";
+import { currentSite } from "@/lib/board/context";
+import { ThreadStructuredData } from "@/components/board/structured-data";
 import { ThreadPosts } from "@/components/board/thread-posts";
 import { boardContent, BoardCrumbs, BoardPagination, boardPage, BoardTime, ThreadBadges } from "@/components/board/shared";
 import { getAccount } from "@/lib/account";
@@ -40,8 +42,8 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function ThreadPage({ params, searchParams }: Props) {
   const [{ threadId }, query] = await Promise.all([params, searchParams]);
-  const [result, account, role] = await Promise.all([
-    threadData(threadId, boardPage(query.page), postReference(query.post)), getAccount(), getRole(),
+  const [result, account, role, site] = await Promise.all([
+    threadData(threadId, boardPage(query.page), postReference(query.post)), getAccount(), getRole(), currentSite(),
   ]);
   const { thread, posts } = result;
   const otherPages = await Promise.all(
@@ -60,7 +62,7 @@ export default async function ThreadPage({ params, searchParams }: Props) {
     ? otherPages[0]?.posts.find((post) => post.is_first && !post.is_hidden && !post.deleted_at)
     : undefined;
   const path = `/t/${thread.id}/`;
-  const canReply = Boolean(account && (role || (!thread.is_locked && !thread.category_locked)));
+  const canReply = Boolean(account?.profile.role && (role || (!thread.is_locked && !thread.category_locked)));
   const reply = typeof query.reply === "string" ? query.reply.toLowerCase() : "";
   const findParent = (candidates: typeof posts) => candidates.find((post) =>
     reply === post.id && !post.is_hidden && !post.deleted_at);
@@ -75,6 +77,8 @@ export default async function ThreadPage({ params, searchParams }: Props) {
   ];
 
   return <div className="board-discussion board-thread-page">
+    <ThreadStructuredData site={site} thread={thread}
+      opener={(result.page === 1 ? result : otherPages[0])?.posts.find(post => post.is_first)} posts={posts} />
     <BoardCrumbs items={[{ href: `/${thread.category}/`, name: thread.category_name }]} />
     <header className="page-intro board-thread-intro">
       <div className="board-meta"><ThreadBadges thread={thread} /></div>
@@ -99,7 +103,7 @@ export default async function ThreadPage({ params, searchParams }: Props) {
     </header>
 
     <ThreadPosts key={JSON.stringify([thread.id, result.page, query.post, query.reply, account?.user.id])}
-      posts={posts} authors={[...authors.values()]} threadId={thread.id} userId={account?.user.id} moderator={Boolean(role)} canReply={canReply} replyCount={thread.reply_count} earlierPage={result.has_more}
+      posts={posts} authors={[...authors.values()]} threadId={thread.id} userId={account?.profile.role ? account.user.id : undefined} moderator={Boolean(role)} canReply={canReply} replyCount={thread.reply_count} earlierPage={result.has_more}
       titleEditor={account?.user.id === thread.author_id && !thread.deleted_at
         ? <BoardForm endpoint={`threads/${thread.id}`} method="PATCH" button="Save title" successMessage="Thread title updated." fields={[{ name: "title", initial: thread.title }]} />
         : undefined}
@@ -111,7 +115,7 @@ export default async function ThreadPage({ params, searchParams }: Props) {
       </span>}
       pagination={<BoardPagination path={path} result={result} />}>
       {!canReply && (thread.is_locked || thread.category_locked ? <p className="notice board-reply">This discussion is locked.</p> :
-        <p className="notice board-reply"><Link className="text-link" href={withNext("/login/", pagePath)}>Sign in</Link> to reply or upvote.</p>)}
+        <p className="notice board-reply"><Link className="text-link" href={withNext(account ? "/join/" : "/login/", pagePath)}>{account ? "Join the board" : "Sign in"}</Link> to reply or upvote.</p>)}
     </ThreadPosts>
   </div>;
 }

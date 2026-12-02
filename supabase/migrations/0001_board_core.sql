@@ -47,6 +47,7 @@ create table public.board_categories (
   "description" text not null,
   "position" integer not null,
   "is_locked" boolean not null default false,
+  "is_pinned" boolean not null default false,
   site_id text not null default board_private.site_id() references public.board_sites(id),
   constraint board_categories_pkey PRIMARY KEY (id),
   constraint board_categories_slug_key UNIQUE (site_id, slug),

@@ -29,9 +29,7 @@ export const profileNotFoundMetadata = {
 
 export async function BoardNotFound({ thread = false, profile = false, category }: { thread?: boolean; profile?: boolean; category?: string }) {
   const title = profile ? "Profile not found" : thread ? "Thread not found" : "Board page not found";
-  const categories = BOARD_ENABLED
-    ? await readPublicBoard<Category[]>("board_categories_list").catch(() => null)
-    : null;
+  const categories = await readPublicBoard<Category[]>("board_categories_list").catch(() => null);
   return <div className="board-discussion" data-not-found>
     <BoardCrumbs current={title} />
     <PageIntro title={title}>

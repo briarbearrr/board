@@ -7,6 +7,7 @@ export async function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.delete("x-board-site");
   headers.delete("x-board-site-source");
+  headers.delete("x-board-path");
   if (path.startsWith("/_next/")) return NextResponse.next({ request: { headers } });
   if (/^\/(s|robots\.txt)(\/|$)/.test(path)) return new NextResponse("Not found.", { status: 404 });
 
@@ -20,6 +21,7 @@ export async function proxy(request: NextRequest) {
   const { site, via } = resolved;
   headers.set("x-board-site", site.id);
   headers.set("x-board-site-source", via);
+  headers.set("x-board-path", path);
 
   const destination = new URL(request.url);
   destination.pathname = `${boardPath}/s/${site.id}${path}`;

@@ -22,7 +22,7 @@ export const getAccount = cache(async () => {
 
 export async function requireAccount(next: string, requireProfile = true) {
   const account = await getAccount();
-  if (!account) redirect(withNext("/login/", next));
-  if (requireProfile && !account.profile.role) redirect(withNext("/join/", next));
+  if (!account) redirect("/board" + withNext("/login/", next));
+  if (requireProfile && !account.profile.role) redirect("/board" + withNext("/join/", next));
   return account;
 }

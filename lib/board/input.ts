@@ -19,6 +19,7 @@ export function boardDisplayName(displayName: string) {
 }
 
 export const moderationActions = [
+  "lock-category", "unlock-category", "pin-category", "unpin-category",
   "hide-post", "unhide-post", "delete-post", "lock", "unlock", "pin", "unpin",
   "hide-thread", "unhide-thread", "resolve-report", "dismiss-report",
   "approve-post", "remove-post", "approve-thread", "remove-thread", "set-status",
@@ -94,4 +95,7 @@ export function smartQuotes(value: string, previous = "") {
     const opening = /[\s([{—–]/u.test(before);
     return opening && canOpen ? "“" : "”";
   });
+}
+export function searchTerm(value?: string | string[]) {
+  return typeof value === "string" && !value.includes("\0") ? Array.from(value.trim()).slice(0, 200).join("") : "";
 }

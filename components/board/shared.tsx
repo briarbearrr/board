@@ -59,11 +59,12 @@ export function ThreadBadges({ thread, showCategory }: { thread: Thread; showCat
 
 export function CategoryCards({ categories }: { categories: Category[] }) {
   return <ul className="board-category-list">
-    {categories.map(({ id, slug, name, description, thread_count, is_locked }) => <li key={id}>
+    {categories.map(({ id, slug, name, description, thread_count, is_locked, is_pinned }) => <li key={id}>
       <Link className="board-category" href={`/${slug}/`}>
         <h3>{name}</h3>
         <p>{description}</p>
         <div className="board-category-meta board-post-meta">{thread_count} {thread_count === 1 ? "thread" : "threads"}
+          {is_pinned && <span className="badge">Pinned</span>}
           {is_locked && <span className="badge">Locked</span>}
         </div>
       </Link>

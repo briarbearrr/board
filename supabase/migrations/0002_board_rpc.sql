@@ -281,7 +281,7 @@ CREATE FUNCTION board_private.board_categories_list()
 AS $function$
   select coalesce(jsonb_agg((to_jsonb(c) - 'site_id') || jsonb_build_object('thread_count', (
     select count(*) from public.board_threads t where t.category_id = c.id and board_private.board_can_read_thread(t)
-  )) order by c.position, c.slug), '[]'::jsonb)
+  )) order by c.is_pinned desc, c.position, c.slug), '[]'::jsonb)
   from public.board_categories c;
 $function$;
 
@@ -291,7 +291,7 @@ CREATE FUNCTION board_private.board_thread_json(thread board_threads, category b
  STABLE
  SET search_path TO ''
 AS $function$
-  select (to_jsonb(thread) - 'flagged_at' - 'bug_status') || jsonb_build_object('title', board_private.board_strip_bidi(thread.title),
+  select (to_jsonb(thread) - 'site_id' - 'flagged_at' - 'bug_status') || jsonb_build_object('title', board_private.board_strip_bidi(thread.title),
     'category', category.slug, 'category_name', category.name,
     'category_locked', category.is_locked, 'author', (
       select jsonb_build_object('id', profile.user_id, 'handle', profile.handle, 'display_name', board_private.board_strip_bidi(profile.display_name),
@@ -603,9 +603,12 @@ declare
   reported_post uuid;
 begin
   perform board_private.board_require_moderator();
-  if action in ('lock-category', 'unlock-category') then
+  if action in ('lock-category', 'unlock-category', 'pin-category', 'unpin-category') then
     target_type := 'category';
-    update public.board_categories set is_locked = action = 'lock-category' where id = target;
+    update public.board_categories
+    set is_locked = case when action in ('lock-category', 'unlock-category') then action = 'lock-category' else is_locked end,
+        is_pinned = case when action in ('pin-category', 'unpin-category') then action = 'pin-category' else is_pinned end
+    where id = target;
     if not found then perform board_private.board_error(404, 'not_found', 'Category not found.'); end if;
   elsif action = 'delete-post' then
     return board_private.board_delete_post(target);
@@ -717,13 +720,13 @@ begin
       'page', page,
       'has_more', (select count(*) > 50 from reports) or (select count(*) > 50 from flagged)
         or (select count(*) > 50 from auto_hidden),
-      'reports', (select coalesce(jsonb_agg(to_jsonb(r) order by created_at, id), '[]'::jsonb)
+      'reports', (select coalesce(jsonb_agg((to_jsonb(r) - 'site_id') order by created_at, id), '[]'::jsonb)
         from (select * from reports order by created_at, id limit 50) r),
       'flagged', (select coalesce(jsonb_agg(to_jsonb(f) order by queued_at, target_type, id), '[]'::jsonb)
         from (select * from flagged order by queued_at, target_type, id limit 50) f),
       'auto_hidden', (select coalesce(jsonb_agg(to_jsonb(a) order by queued_at, id), '[]'::jsonb)
         from (select * from auto_hidden order by queued_at, id limit 50) a),
-      'log', (select coalesce(jsonb_agg(to_jsonb(log) order by created_at desc, id desc), '[]'::jsonb) from log)
+      'log', (select coalesce(jsonb_agg((to_jsonb(log) - 'site_id') order by created_at desc, id desc), '[]'::jsonb) from log)
     )
   );
 end;
@@ -873,7 +876,7 @@ declare
   threshold integer;
   reporter_count integer;
 begin
-  select report_threshold into strict threshold from public.board_moderation_settings;
+  select coalesce((select report_threshold from public.board_moderation_settings), 3) into threshold;
   select count(distinct reporter_id) into reporter_count
   from public.board_reports where post_id = new.post_id and status = 'open';
   if reporter_count >= threshold then
