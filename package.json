@@ -1,0 +1,16 @@
+{
+  "name": "path-mounted-board",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {"dev":"next dev","start":"next start","build":"next build","lint":"eslint .","test":"node --test scripts/board/*_test.mjs"},
+  "dependencies": {
+    "next":"^16.4.6","react":"^19.3.1","react-dom":"^19.3.1",
+    "@supabase/ssr":"^0.12.7","@supabase/supabase-js":"^2.120.0","pg":"^8.23.1",
+    "react-markdown":"^10.1.0","remark-gfm":"^4.0.1","remark-parse":"^11.0.0","unified":"^11.0.5"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite":"^0.6.1","@types/node":"^24","@types/react":"^19","@types/react-dom":"^19",
+    "typescript":"^5.9.3","eslint":"^9","eslint-config-next":"^16.4.6"
+  }
+}
