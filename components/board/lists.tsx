@@ -9,7 +9,7 @@ import { BUG_REPORT_GUIDANCE } from "@/lib/board/bug-report";
 import { BoardSearchForm } from "./search";
 
 
-export const boardHomeMetadata = pageMetadata("Board", "Share simulation results, compare LLMs and methods, or tell us what needs fixing.", "/board/");
+export const boardHomeMetadata = pageMetadata("Board", "Share simulation results, compare LLMs and methods, or tell us what needs fixing.", "/");
 
 type ListProps = { page: number; signedIn?: boolean; moderator?: boolean };
 
@@ -69,9 +69,9 @@ export async function BoardHome({ page, signedIn = false, moderator = false, sea
     <PageIntro title="Board">Share simulation results, compare LLMs and methods, or tell us what needs fixing.</PageIntro>
     <div className="board-toolbar actions">
       <NewThreadLink signedIn={signedIn} />
-      {moderator && <Link className="text-link" href="/board/moderation/">Moderation</Link>}
+      {moderator && <Link className="text-link" href="/moderation/">Moderation</Link>}
     </div>
-    <BoardSearch path="/board/" search={search} result={result} boardWide />
+    <BoardSearch path="/" search={search} result={result} boardWide />
     {!search && <section className="board-section board-home-categories" aria-labelledby="board-categories">
       <h2 id="board-categories">Categories</h2>
       <CategoryCards categories={categories} />
@@ -80,14 +80,14 @@ export async function BoardHome({ page, signedIn = false, moderator = false, sea
       <h2 id="board-recent">{search ? <>Results for “{search}”</> : "Recent threads"}</h2>
       <ThreadListMeta result={result} search={search} />
       {(!search || result.threads.length > 0) && <ThreadRows threads={result.threads} search={search} showCategory heading="h3" />}
-      <BoardPagination path="/board/" result={result} search={search} />
+      <BoardPagination path="/" result={result} search={search} />
     </section>
   </div>;
 }
 
 export async function categoryMetadata(slug: string, page: number, signedIn: boolean) {
   const { category } = await threadListData(slug, page, signedIn);
-  return category ? pageMetadata(`${category.name} · Board`, category.description, `/board/${category.slug}/`) : boardHomeMetadata;
+  return category ? pageMetadata(`${category.name} · Board`, category.description, `/${category.slug}/`) : boardHomeMetadata;
 }
 
 export async function CategoryPage({ slug, page, signedIn = false, moderator = false, search = "" }: ListProps & { slug: string; search?: string }) {
@@ -98,7 +98,7 @@ export async function CategoryPage({ slug, page, signedIn = false, moderator = f
   const guidance = categoryGuidance.get(slug);
 
   return <div className="board-discussion board-category-page">
-    <BoardCrumbs items={[{ href: `/board/${slug}/`, name: category.name }]} />
+    <BoardCrumbs items={[{ href: `/${slug}/`, name: category.name }]} />
     <PageIntro title={category.name}>
       {category.description}
       {!search && count !== undefined && <span className="board-category-count board-post-meta">
@@ -109,12 +109,12 @@ export async function CategoryPage({ slug, page, signedIn = false, moderator = f
     {category.is_locked && <p className="notice">This category is locked.</p>}
     {(!category.is_locked || moderator) && <div className="board-toolbar actions">
       <NewThreadLink category={slug} signedIn={signedIn} />
-      {moderator && <Link className="text-link" href="/board/moderation/">Moderation</Link>}
+      {moderator && <Link className="text-link" href="/moderation/">Moderation</Link>}
     </div>}
-    <BoardSearch path={`/board/${slug}/`} placeholder="Search this category" search={search} result={result} />
+    <BoardSearch path={`/${slug}/`} placeholder="Search this category" search={search} result={result} />
     {search && <h2 id="board-recent" className="board-results-heading">Results for “{search}”</h2>}
     <ThreadListMeta result={result} search={search} />
     {(!search || result.threads.length > 0) && <ThreadRows threads={result.threads} search={search} heading={search ? "h3" : "h2"} />}
-    <BoardPagination path={`/board/${slug}/`} result={result} search={search} />
+    <BoardPagination path={`/${slug}/`} result={result} search={search} />
   </div>;
 }

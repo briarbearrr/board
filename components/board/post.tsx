@@ -15,7 +15,7 @@ import { BoardVote, BoardVoteCount } from "./vote";
 const reasons = Object.entries(reportReasons).map(([value, label]) => ({ value, label }));
 
 export function postAuthorName(post: Post) {
-  return post.author ? boardDisplayName(post.author.display_name) : post.author_id ? "SimLLM member" : "Former member";
+  return post.author ? boardDisplayName(post.author.display_name) : post.author_id ? "Board member" : "Former member";
 }
 
 export function PostCard({ post, threadId, userId, moderator, compactQuote, mentionHandles, onReply }: {

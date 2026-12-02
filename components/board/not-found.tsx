@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { PageIntro } from "@/components/shared";
 import { readPublicBoard, type Category } from "@/lib/board/server";
-import { BOARD_ENABLED } from "@/lib/site";
 import { BoardCrumbs, CategoryCards } from "./shared";
 import { MissingCategoryPath } from "./missing-category-path";
 import { BoardSearchForm } from "./search";
@@ -38,7 +37,7 @@ export async function BoardNotFound({ thread = false, profile = false, category 
     <PageIntro title={title}>
       {profile ? profileNotFoundMetadata.description : thread ? threadDescription : <>We couldn’t find this Board page{category ? <> <code>/board/{category}/</code></> : <MissingCategoryPath />}.</>}
     </PageIntro>
-    <Link className="button primary" href="/board/">Back to Board</Link>
+    <Link className="button primary" href="/">Back to Board</Link>
     <BoardSearchForm boardWide />
     {!!categories?.length && <section className="board-section" aria-labelledby="board-404-categories">
       <h2 id="board-404-categories">Browse categories</h2>

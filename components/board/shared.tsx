@@ -60,7 +60,7 @@ export function ThreadBadges({ thread, showCategory }: { thread: Thread; showCat
 export function CategoryCards({ categories }: { categories: Category[] }) {
   return <ul className="board-category-list">
     {categories.map(({ id, slug, name, description, thread_count, is_locked }) => <li key={id}>
-      <Link className="board-category" href={`/board/${slug}/`}>
+      <Link className="board-category" href={`/${slug}/`}>
         <h3>{name}</h3>
         <p>{description}</p>
         <div className="board-category-meta board-post-meta">{thread_count} {thread_count === 1 ? "thread" : "threads"}
@@ -98,16 +98,16 @@ export function ThreadList({ threads, search = "", showCategory, heading: Headin
       const { name, role } = boardDisplayNameParts(thread.author?.display_name ?? "");
       const replies = `${thread.reply_count} ${thread.reply_count === 1 ? "reply" : "replies"}`;
       return <li key={thread.id} className="board-thread-row board-list-row">
-        <Heading dir="auto"><Link href={`/board/t/${thread.id}/`}>{threadTitle(thread.title, matches)}</Link></Heading>
+        <Heading dir="auto"><Link href={`/t/${thread.id}/`}>{threadTitle(thread.title, matches)}</Link></Heading>
         <div className="board-meta board-post-meta board-list-metadata">
           <div className="board-meta board-list-details">
             <span className="board-list-segments">
-              {showCategory && <span className="board-meta-item board-list-category"><Link className="text-link" href={`/board/${thread.category}/`}>{thread.category_name}</Link></span>}
+              {showCategory && <span className="board-meta-item board-list-category"><Link className="text-link" href={`/${thread.category}/`}>{thread.category_name}</Link></span>}
               <span className="board-list-author">
                 <span className="board-list-author-text">
                   <span className="board-meta-item">by {thread.author
                     ? <Link className="text-link" href={profilePath(thread.author.handle)}>{name || thread.author.display_name}</Link>
-                    : thread.author_id ? "SimLLM member" : "Former member"}</span>
+                    : thread.author_id ? "Board member" : "Former member"}</span>
                   {name && role && <span className="board-meta-item"><span className="board-list-author-dot">{"\u00a0·\u00a0"}</span>{role}</span>}
                 </span>
               </span>
@@ -129,6 +129,6 @@ export function ThreadList({ threads, search = "", showCategory, heading: Headin
 }
 
 export function NewThreadLink({ category, signedIn }: { category?: string; signedIn: boolean }) {
-  const path = category ? `/board/new/?category=${encodeURIComponent(category)}` : "/board/new/";
+  const path = category ? `/new/?category=${encodeURIComponent(category)}` : "/new/";
   return <Link href={signedIn ? path : withNext("/login/", path)} className="button primary">New thread</Link>;
 }

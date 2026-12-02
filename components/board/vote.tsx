@@ -24,7 +24,7 @@ export function BoardVote({ id, upvotes, viewer_upvoted }: Vote & { id: string }
     setVote({ from: initial, to: { upvotes: current.upvotes + (enabled ? 1 : -1), viewer_upvoted: enabled } });
 
     try {
-      const response = await fetch(`/api/board/posts/${id}/react/`, { method: enabled ? "POST" : "DELETE" });
+      const response = await fetch(`/board/api/posts/${id}/react/`, { method: enabled ? "POST" : "DELETE" });
       const data = await response.json();
       if (!response.ok) {
         setVote(vote);

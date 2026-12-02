@@ -1,1 +1,3 @@
-export const externalAnchorProps = { target: "_blank", rel: "noopener noreferrer ugc" };
+export function externalAnchorProps(href: string, rel = "noopener", options = { newTab: true }) {
+  return /^https?:\/\//i.test(href) && options.newTab ? { target: "_blank", rel } : {};
+}

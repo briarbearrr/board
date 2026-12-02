@@ -18,7 +18,7 @@ function mentionParts(value: string, previous: string, handles?: ReadonlyMap<str
     parts.push({
       type: "element",
       tagName: handle ? "a" : "span",
-      properties: { className: ["board-mention"], ...(handle ? { href: profilePath(handle) } : {}) },
+      properties: { className: ["board-mention"], ...(handle ? { href: `/board${profilePath(handle)}` } : {}) },
       children: [{ type: "text", value: match[0] }],
     });
     end = start + match[0].length;

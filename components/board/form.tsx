@@ -103,7 +103,7 @@ export function BoardForm({ endpoint, method = "POST", fields = [], extra, butto
     setBusy(true);
     const hasBody = Boolean(fields.length || extra);
     try {
-      const response = await fetch(`/api/board/${endpoint}/`, {
+      const response = await fetch(`/board/api/${endpoint}/`, {
         method,
         headers: hasBody ? { "Content-Type": "application/json" } : undefined,
         body: hasBody ? JSON.stringify({ ...submitted, ...extra }) : undefined,

@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props) {
   const original = posts.find((post) => post.is_first);
   const excerpt = original && !original.is_hidden && !original.deleted_at && original.body
     ? boardReplyExcerpt(original.body) : "";
-  return pageMetadata(`${title} · Board`, excerpt || title, `/board/t/${thread.id}/`, Boolean(thread.is_hidden || thread.deleted_at || original?.is_hidden));
+  return pageMetadata(`${title} · Board`, excerpt || title, `/t/${thread.id}/`, Boolean(thread.is_hidden || thread.deleted_at || original?.is_hidden));
 }
 
 export default async function ThreadPage({ params, searchParams }: Props) {
@@ -59,7 +59,7 @@ export default async function ThreadPage({ params, searchParams }: Props) {
   const opener = result.page > 1
     ? otherPages[0]?.posts.find((post) => post.is_first && !post.is_hidden && !post.deleted_at)
     : undefined;
-  const path = `/board/t/${thread.id}/`;
+  const path = `/t/${thread.id}/`;
   const canReply = Boolean(account && (role || (!thread.is_locked && !thread.category_locked)));
   const reply = typeof query.reply === "string" ? query.reply.toLowerCase() : "";
   const findParent = (candidates: typeof posts) => candidates.find((post) =>
@@ -75,13 +75,13 @@ export default async function ThreadPage({ params, searchParams }: Props) {
   ];
 
   return <div className="board-discussion board-thread-page">
-    <BoardCrumbs items={[{ href: `/board/${thread.category}/`, name: thread.category_name }]} />
+    <BoardCrumbs items={[{ href: `/${thread.category}/`, name: thread.category_name }]} />
     <header className="page-intro board-thread-intro">
       <div className="board-meta"><ThreadBadges thread={thread} /></div>
       <h1 dir="auto">{smartQuotes(thread.title)}</h1>
       {opener && <p className="board-opener board-post-meta">
         <Link className="text-link" href={`${path}#post-${opener.id}`}>
-          Started by {opener.author ? boardDisplayName(opener.author.display_name) : opener.author_id ? "SimLLM member" : "Former member"}
+          Started by {opener.author ? boardDisplayName(opener.author.display_name) : opener.author_id ? "Board member" : "Former member"}
         </Link>
         {opener.body && <span className="board-opener-excerpt" dir="auto">{boardReplyExcerpt(opener.body)}</span>}
       </p>}

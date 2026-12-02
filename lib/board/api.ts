@@ -1,10 +1,11 @@
-import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
-import { getAccount } from "@/lib/account";
-import { requestAccountOrigin } from "@/lib/auth-route";
-import { BOARD_ENABLED } from "@/lib/site";
-import { getServerSupabase } from "@/lib/supabase/server";
-import { hasBoardSession, publicBoardCacheControl } from "./cache";
+import { currentSite, cookieClient } from "./context";
+import { anonymousClient, firstHeader, supabaseConfig } from "./tenant";
+import { sameOrigin } from "./session";
+import { browserSession, issueToken } from "./auth-api";
+import { openApi } from "./openapi";
+import { threadMarkdown } from "./discovery";
+import type { ThreadPage } from "./server";
 import { bugStatusLabels, isUuid, moderationActions, normalizeTitle, parsePage, reportReasons, stripBidiControls, textError, type TextField } from "./input";
 import { hasBoardBodyText } from "./markdown";
 import { BoardError, boardRpc } from "./server";
@@ -23,10 +24,8 @@ function signInRequired() {
   return new BoardError(401, "sign_in_required", "Sign in or provide a valid access token.");
 }
 
-function json(data: unknown, status = 200, publicList = false) {
-  const headers = new Headers({ "Cache-Control": "private, no-store", Vary: "Authorization" });
-  if (publicList) headers.set("Vercel-CDN-Cache-Control", publicBoardCacheControl);
-  return Response.json(data, { status, headers });
+function json(data: unknown, status = 200) {
+  return Response.json(data, { status, headers: { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" } });
 }
 
 async function requestClient(request: Request, mutating: boolean, signedIn: boolean) {
@@ -34,29 +33,24 @@ async function requestClient(request: Request, mutating: boolean, signedIn: bool
   if (authorization !== null) {
     const token = /^Bearer ([A-Za-z0-9._-]+)$/i.exec(authorization)?.[1];
     if (!token) throw signInRequired();
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !key) throw new BoardError(503, "unavailable", "The board is temporarily unavailable.");
+    const { url, key } = supabaseConfig();
     const client = createClient(url, key, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
     const { data, error } = await client.auth.getClaims(token);
     if (error || data?.claims.role !== "authenticated" || !isUuid(data.claims.sub)) throw signInRequired();
-    return { client, userId: data.claims.sub };
+    return client;
   }
 
-  if (!signedIn) return { client: await getServerSupabase(), userId: null };
-  const account = await getAccount();
-  if (!account) throw signInRequired();
-  if (mutating) {
-    const site = request.headers.get("sec-fetch-site");
-    const origin = requestAccountOrigin(request) ?? new URL(request.url).origin;
-    if (request.headers.get("origin") !== origin || (site && site !== "same-origin")) {
-      throw new BoardError(403, "origin_mismatch", "Submit this request from the same site.");
-    }
+  if (!signedIn) return anonymousClient();
+  if (mutating && !sameOrigin(request)) {
+    throw new BoardError(403, "origin_mismatch", "Submit this request from the same site.");
   }
-  return { client: account.supabase, userId: account.user.id };
+  const client = await cookieClient();
+  const { data, error } = await client.auth.getClaims();
+  if (error || !data?.claims.sub) throw signInRequired();
+  return client;
 }
 
 async function readJson(request: Request, allowed: string[], { allowEmpty = false } = {}) {
@@ -132,8 +126,8 @@ function slug(value: unknown) {
   return value;
 }
 
-async function dispatch(request: Request, path: string[], allowPublicCache: boolean) {
-  if (!BOARD_ENABLED) throw missing();
+async function dispatch(request: Request, path: string[]) {
+  const site = await currentSite();
   const [resource, id, action] = path;
   const method = request.method;
   const query = new URL(request.url).searchParams;
@@ -143,15 +137,33 @@ async function dispatch(request: Request, path: string[], allowPublicCache: bool
     return value;
   };
   const get = method === "GET";
-  const { client, userId } = await requestClient(request, !get, !get || resource === "me");
-  const rpc = (name: string, args = {}) => boardRpc(client, name, args);
   const input = (...fields: string[]) => readJson(request, fields);
-  const list = async (data: unknown) => json(data, 200,
-    allowPublicCache && !userId && !request.headers.has("authorization") && !hasBoardSession((await cookies()).getAll()));
+
+  if (method === "POST" && resource === "auth" && path.length === 2) {
+    if (id === "token") return json(await issueToken(await input("email", "password", "refresh_token")));
+    if (id === "session") return json(await browserSession(request, site, await input("action", "email", "password", "next")));
+  }
+  if (get && path.length === 1 && resource === "site") return json(site);
+  if (get && path.length === 1 && resource === "openapi.json") return json(openApi(site));
+  if (get && path.join("/") === "debug/request") {
+    if (process.env.BOARD_DEBUG_REQUEST !== "1") throw missing();
+    return json({
+      host: request.headers.get("host"),
+      "x-forwarded-host": request.headers.get("x-forwarded-host"),
+      "x-forwarded-proto": request.headers.get("x-forwarded-proto"),
+      "x-forwarded-for": firstHeader(request.headers.get("x-forwarded-for")),
+      site: site.id,
+      resolved_by: request.headers.get("x-board-site-source"),
+    });
+  }
+
+  const client = await requestClient(request, !get, !get || resource === "me" || resource === "mod");
+  const rpc = <T>(name: string, args = {}) => boardRpc<T>(client, site.id, name, args);
 
   if (path.length === 1) {
-    if (get && resource === "categories") return list({ categories: await rpc("board_categories_list") });
-    if (get && resource === "me") return json({ id: userId, role: await rpc("my_role") });
+    if (get && resource === "categories") return json({ categories: await rpc("board_categories_list") });
+    if (get && resource === "me") return json(await rpc("board_me"));
+    if (get && resource === "search") return json(await rpc("board_search", { p_query: query.get("q"), page: page() }));
     if (resource === "threads") {
       if (get) {
         const category = query.get("category");
@@ -167,10 +179,16 @@ async function dispatch(request: Request, path: string[], allowPublicCache: bool
   }
 
   if (path.length === 2) {
+    if (method === "POST" && resource === "me" && id === "join") {
+      const data = await input("handle", "display_name");
+      return json(await rpc("board_join", { p_handle: data.handle, p_display_name: data.display_name }), 201);
+    }
     if (resource === "threads") {
       if (get) {
         const focus = query.get("post");
-        return json(await rpc("board_thread_read", { target: target(id), page: page(), focus: focus === null ? null : target(focus) }));
+        const args = { target: target(id), page: page(), focus: focus === null ? null : target(focus) };
+        if (query.get("format") === "md") return threadMarkdown(site, args.target);
+        return json(await rpc<ThreadPage>("board_thread_read", args));
       }
       if (method === "PATCH") {
         const data = await input("title");
@@ -219,7 +237,7 @@ async function dispatch(request: Request, path: string[], allowPublicCache: bool
       if (typeof data.reason !== "string" || !Object.hasOwn(reportReasons, data.reason)) {
         throw new BoardError(422, "invalid_input", "Choose a report reason.");
       }
-      const report = await boardRpc<{ id: string }>(client, "board_report_post", {
+      const report = await rpc<{ id: string }>("board_report_post", {
         target: target(id), reason: data.reason, details: data.details == null ? null : text("details", data.details),
       });
       return json({ ...report, message: "Reported — a moderator will review it." }, 201);
@@ -233,19 +251,32 @@ async function dispatch(request: Request, path: string[], allowPublicCache: bool
   throw missing();
 }
 
-export async function handleBoardRequest(
-  request: Request,
-  context: { params: Promise<{ path?: string[] }> },
-  allowPublicCache = true,
-) {
+function publicRead(path: string[]) {
+  return path.length === 1 && ["categories", "threads", "site", "search", "openapi.json"].includes(path[0])
+    || path.length === 2 && path[0] === "threads";
+}
+
+export async function handleBoardRequest(request: Request, path: string[]) {
+  const cors = publicRead(path);
+  if (request.method === "OPTIONS") {
+    const read = cors && request.headers.get("access-control-request-method") === "GET";
+    return new Response(null, { status: read ? 204 : 405, headers: read ? {
+      "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET",
+      "Access-Control-Allow-Headers": "Authorization",
+    } : {} });
+  }
+  let response: Response;
   try {
-    return await dispatch(request, (await context.params).path ?? [], allowPublicCache);
+    response = await dispatch(request, path);
   } catch (error) {
     if (error instanceof BoardError) {
       const message = error.code === "already_reported" ? "You already reported this post." : error.message;
-      return json({ error: { code: error.code, message } }, error.status);
+      response = json({ error: { code: error.code, message } }, error.status);
+    } else {
+      console.error(error);
+      response = json({ error: { code: "server_error", message: "Something went wrong. Try again shortly." } }, 500);
     }
-    console.error(error);
-    return json({ error: { code: "server_error", message: "Something went wrong. Try again shortly." } }, 500);
   }
+  if (cors && request.method === "GET") response.headers.set("Access-Control-Allow-Origin", "*");
+  return response;
 }

@@ -78,7 +78,7 @@ export function parsePage(value?: string | null) {
 }
 
 export function postLink(thread: string, post: string) {
-  return `/board/t/${thread}/?post=${post}#post-${post}`;
+  return `/t/${thread}/?post=${post}#post-${post}`;
 }
 
 export function smartQuotes(value: string, previous = "") {

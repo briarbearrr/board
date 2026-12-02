@@ -30,12 +30,12 @@ export function NewThreadForm({ options, initial, category, userId }: {
   function showThread(data: unknown) {
     const result = data as CreatedThread;
     setCreated(result);
-    router.push(`/board/t/${result.id}/`);
+    router.push(`/t/${result.id}/`);
   }
 
   const postedThread = created && <article className="board-post">
     <p role="status">Thread posted.</p>
-    <h2 dir="auto"><Link className="text-link" href={`/board/t/${created.id}/`}>{smartQuotes(created.thread.title)}</Link></h2>
+    <h2 dir="auto"><Link className="text-link" href={`/t/${created.id}/`}>{smartQuotes(created.thread.title)}</Link></h2>
     {created.post.flagged_at && <p className="board-post-meta">Flagged for moderator review</p>}
     {created.post.body !== null && <LazyBoardMarkdown body={created.post.body} />}
   </article>;
@@ -45,7 +45,7 @@ export function NewThreadForm({ options, initial, category, userId }: {
     submitHint={"Limits: 5\u00a0posts/min and 3 new threads/10\u00a0min. Posts with links stay visible but are flagged for a moderator check."}
     secondaryAction={(values) => {
       const destination = values.category || category;
-      return <Link className="button outline board-cancel" href={destination ? `/board/${destination}/` : "/board/"}
+      return <Link className="button outline board-cancel" href={destination ? `/${destination}/` : "/"}
         onClick={(event) => {
           if ((values.title?.trim() || values.body?.trim()) && !window.confirm("Leave this page with an unfinished draft?")) {
             event.preventDefault();

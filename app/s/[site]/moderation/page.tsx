@@ -25,7 +25,7 @@ function ReviewSection({ id, heading, items, empty }: {
     <h2 id={id}>{heading}</h2>
     {items.length ? <ul className="board-post-list">
       {items.map((item) => <li key={`${item.target_type}-${item.id}`} className="board-post">
-        <h3 dir="auto"><Link className="text-link" href={item.target_type === "post" ? postLink(item.thread_id, item.id) : `/board/t/${item.id}/`}>
+        <h3 dir="auto"><Link className="text-link" href={item.target_type === "post" ? postLink(item.thread_id, item.id) : `/t/${item.id}/`}>
           {smartQuotes(item.title)}
         </Link></h3>
         <div className="board-meta meta-line"><BoardTime value={item.queued_at} /></div>
@@ -65,7 +65,7 @@ export default async function ModerationPage({ searchParams }: { searchParams: P
       empty="No flagged posts or threads on this page." />
     <ReviewSection id="auto-hidden-posts" heading="Auto-hidden posts" items={queue.auto_hidden}
       empty="No auto-hidden posts on this page." />
-    <BoardPagination path="/board/moderation/" result={queue} />
+    <BoardPagination path="/moderation/" result={queue} />
     <section className="board-section" aria-labelledby="recent-actions">
       <h2 id="recent-actions">Recent actions</h2>
       {queue.log.length ? <ul className="board-thread-list">

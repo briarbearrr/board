@@ -1,9 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { notFound } from "next/navigation";
-import { supabase } from "@/lib/supabase";
 import type { bugStatusLabels } from "./input";
-import { BOARD_ENABLED } from "@/lib/site";
-import { getServerSupabase } from "@/lib/supabase/server";
+import { cookieClient, currentSite } from "./context";
+import { anonymousClient } from "./tenant";
 
 export class BoardError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -14,6 +12,8 @@ export class BoardError extends Error {
 const boardErrors: Record<string, number> = {
   sign_in_required: 401,
   forbidden: 403,
+  profile_required: 403,
+  handle_taken: 409,
   not_found: 404,
   locked: 409,
   already_reported: 409,
@@ -25,9 +25,8 @@ const boardErrors: Record<string, number> = {
   rate_limited: 429,
 };
 
-export async function boardRpc<T>(client: SupabaseClient | null, name: string, args = {}) {
-  if (!client) throw new BoardError(503, "unavailable", "The board is temporarily unavailable.");
-  const { data, error } = await client.rpc(name, args);
+export async function boardRpc<T>(client: SupabaseClient, siteId: string, name: string, args = {}) {
+  const { data, error } = await client.rpc(name, { ...args, p_site: siteId });
   if (!error) return data as T;
   if (Object.hasOwn(boardErrors, error.code)) {
     throw new BoardError(boardErrors[error.code], error.code, error.message);
@@ -48,13 +47,12 @@ export async function boardRpc<T>(client: SupabaseClient | null, name: string, a
 }
 
 export async function readBoard<T>(name: string, args = {}) {
-  if (!BOARD_ENABLED) notFound();
-  return boardRpc<T>(await getServerSupabase(), name, args);
+  const [client, site] = await Promise.all([cookieClient(), currentSite()]);
+  return boardRpc<T>(client, site.id, name, args);
 }
 
-export function readPublicBoard<T>(name: string, args = {}) {
-  if (!BOARD_ENABLED) notFound();
-  return boardRpc<T>(supabase, name, args);
+export async function readPublicBoard<T>(name: string, args = {}) {
+  return boardRpc<T>(anonymousClient(), (await currentSite()).id, name, args);
 }
 
 export type Category = {
